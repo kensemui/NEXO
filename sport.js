@@ -67,7 +67,68 @@ function nsRestoreCatalog220(){
 function nsLibrary(){nsRestoreExerciseOnce('restoreBenchDb195','Développé couché haltères');nsCatalogMigration196();nsCatalogMigration197();nsRestoreExerciseOnce('restoreSeatedCurl219','Leg curl assis');nsRestoreCatalog220();nsRestoreExerciseOnce('restoreBar221','Barre au front');const hidden=nsHiddenSet(),custom=nsGet('custom',[]).filter(x=>!hidden.has(nsHiddenName(x.name))),keys=new Set(custom.map(x=>JSON.stringify([x.group,nsHiddenName(x.name)])));return [...Object.entries(nxSportGroups).flatMap(([group,names])=>names.filter(name=>!hidden.has(nsHiddenName(name))&&!keys.has(JSON.stringify([group,nsHiddenName(name)]))).map(name=>({group,name,...(nsGet('exerciseDefaults',{})[JSON.stringify([group,name])]||{})}))),...custom];}
 const nsActiveIcon=(name)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${({reps:'<path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 13-3l2 3M19 16a8 8 0 0 1-13 3l-2-3"/>',weight:'<rect x="5" y="8" width="14" height="13" rx="2"/><path d="M9 8V5a3 3 0 0 1 6 0v3"/>',edit:'<path d="m4 16 12-12 4 4L8 20H4zM14 6l4 4"/>',play:'<path d="m7 4 13 8-13 8z" fill="currentColor" stroke="none"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/>',sets:'<path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/>',clock:'<circle cx="12" cy="13" r="8"/><path d="M12 9v5l3-3M9 2h6M12 2v3M19 5l2 2"/>',gym:'<path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/>'})[name]||''}</svg>`;
 function nsActiveIllustration(x){return nsImage(x);}
-function nsRender(){const back=document.querySelector('#tool')?.previousElementSibling?.querySelector('button');if(back){back.textContent=nsTab==='active'?'← Sport':'← Modules';back.onclick=nsTab==='active'?()=>nsOpen('home'):()=>gen2Modules(false);}const a=nsGet('active',null),ps=nsGet('programs',[]),hist=get('sportSessions',[]);let h='';
+// Plan de cinq séances. Les charges restent à renseigner par l'utilisateur.
+function nsInstallWeek226(){
+ const marker='week45Installed226';
+ if(nsGet(marker,false))return;
+ const programs=nsGet('programs',[]);
+ if(!Array.isArray(programs))return;
+ // Exercice, séries, répétitions minimum et maximum, repos en secondes.
+ const days=[
+  ['Lundi · Push',[
+   ['Développé couché haltères',3,8,10,90],
+   ['Chest press inclinée',3,10,12,90],
+   ['Pec deck',3,12,15,60],
+   ['Élévations latérales',3,12,15,60],
+   ['Barre au front',3,10,12,90],
+   ['Triceps à la corde',2,12,15,60]]],
+  ['Mardi · Pull',[
+   ['Tirage vertical',3,8,12,90],
+   ['Rowing machine',3,8,12,90],
+   ['Tirage horizontal',3,10,12,90],
+   ['Reverse pec deck',3,12,15,60],
+   ['Curl incliné assis',3,10,12,60],
+   ['Curl marteau',2,12,15,60]]],
+  ['Mercredi · Legs',[
+   ['Hack squat',3,8,10,120],
+   ['Presse',3,10,12,90],
+   ['Leg extension',3,12,15,60],
+   ['Leg curl assis',3,10,12,90],
+   ['Mollets debout',3,15,20,60],
+   ['Crunch machine',2,15,20,60]]],
+  ['Jeudi · Upper',[
+   ['Développé incliné haltères',3,8,12,90],
+   ['Tirage vertical',3,8,12,90],
+   ['Shoulder press',3,8,12,90],
+   ['Tirage horizontal',3,10,12,90],
+   ['Curl pupitre machine',2,10,12,60],
+   ['Triceps à la corde',2,10,12,60]]],
+  ['Vendredi · Lower',[
+   ['Hip thrust',4,8,12,120],
+   ['Leg curl assis',4,10,12,90],
+   ['Fentes',3,10,10,90],
+   ['Adducteurs machine',2,12,15,60],
+   ['Mollets assis',3,15,20,60],
+   ['Crunch poulie',2,15,20,60]]]
+ ];
+ const groups=new Map(Object.entries(nxSportGroups).flatMap(([g,names])=>names.map(n=>[n,g])));
+ const additions=[];
+ for(const [title,rows] of days){
+  const preset='week45-226-'+title;
+  if(programs.some(p=>p.preset===preset))continue;
+  let name=title;
+  for(let i=2;programs.some(p=>p.name===name);i++)name=title+' ('+i+')';
+  const exercises=rows.map(([name,sets,reps,max,rest])=>{
+   const group=groups.get(name);
+   const notes=name==='Fentes'?'10 répétitions par jambe':'Objectif de '+reps+' à '+max+' répétitions';
+   return {name,group,sets,reps,rest,notes,weight:0,timed:false,zones:nsInferZones(name,group)};
+  });
+  additions.push({preset,name,exercises});
+ }
+ if(additions.length&&!nsPut('programs',[...programs,...additions]))return;
+ nsPut(marker,true);
+}
+function nsRender(){if(nsTab==='home'||nsTab==='programs'||nsTab==='start')nsInstallWeek226();const back=document.querySelector('#tool')?.previousElementSibling?.querySelector('button');if(back){back.textContent=nsTab==='active'?'← Sport':'← Modules';back.onclick=nsTab==='active'?()=>nsOpen('home'):()=>gen2Modules(false);}const a=nsGet('active',null),ps=nsGet('programs',[]),hist=get('sportSessions',[]);let h='';
 const navItems=[['library','Exercices','<path d="m6 6 12 12M4 10l6-6M14 20l6-6M2 8l6-6M16 22l6-6"/>'],['stats','Performances','<path d="M4 19V5M4 19h16M8 15l4-4 3 2 5-6"/>'],['programs','Mes programmes','<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 9h6M9 13h6M9 17h4"/>'],['history','Historique','<path d="M4.5 5.5V10H9"/><path d="M4.8 10a8 8 0 1 0 2.2-3.8"/><path d="M12 8v4l2.5 1.5"/>']];
 if(nsTab==='home'){h=`<button type="button" class="btn ns-session-launch" aria-label="${a?'Reprendre ma séance':'Démarrer ma séance'}" onclick="${a?"nsOpen('active')":"nsOpen('start')"}"><svg viewBox="0 0 340 90" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><defs><linearGradient id="nsLaunchGradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1549a1"/><stop offset="100%" stop-color="#328aff"/></linearGradient><clipPath id="nsLaunchClip"><rect width="340" height="90" rx="14"/></clipPath></defs><g clip-path="url(#nsLaunchClip)"><rect width="340" height="90" rx="14" fill="url(#nsLaunchGradient)"/><path d="M260 0 h16 l-55 90 h-16 Z M284 0 h16 l-55 90 h-16 Z M308 0 h16 l-55 90 h-16 Z" fill="#ffffff" opacity=".07"/><g font-family="Arial, sans-serif"><text x="18" y="31" font-size="11" fill="#c6dfff" letter-spacing="2">ENTRAÎNEMENT</text><text x="18" y="57" font-size="18" font-weight="600" fill="#ffffff">${a?'Reprendre ma séance':'Démarrer ma séance'}</text></g><circle cx="298" cy="45" r="23" fill="#ffffff"/><path d="M293 35 L307 45 L293 55 Z" fill="#2475e6"/></g></svg></button><div class="card ns-menu"><h2>Mon sport</h2>${navItems.map(([k,t,icon])=>`<button type="button" class="btn ns-nav" onclick="nsOpen('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg><span>${t}</span><svg class="ns-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`).join('')}</div>`}
 if(nsTab==='start'||nsTab==='programs'){h=`<button type="button" class="btn ns-create-banner" onclick="nsNew()" aria-label="Créer un programme"><svg viewBox="0 0 340 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="nsCreateGradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1549a1"/><stop offset="100%" stop-color="#328aff"/></linearGradient><clipPath id="nsCreateClip"><rect width="340" height="80" rx="17"/></clipPath></defs><g clip-path="url(#nsCreateClip)"><rect width="340" height="80" rx="17" fill="url(#nsCreateGradient)"/><path d="M260 0 h16 l-55 80 h-16 Z M284 0 h16 l-55 80 h-16 Z M308 0 h16 l-55 80 h-16 Z" fill="#fff" opacity=".07"/><g font-family="Arial,sans-serif"><text x="19" y="28" font-size="11" fill="#c6dfff" letter-spacing="2">ENTRAÎNEMENT</text><text x="19" y="54" font-size="18" font-weight="600" fill="#fff">Créer un programme</text></g></g></svg></button><div class="card ns-program-panel"><div class="ns-program-heading"><h2>Mes programmes</h2><span class="ns-program-count">${ps.length} programme${ps.length===1?'':'s'}</span></div>${ps.map((p,i)=>`<article class="ns-program-card" style="--ns-accent:${['#2788ff','#9254ee','#16c4df'][i%3]}"><div class="ns-program-title-row"><button type="button" class="ns-program-info" onclick="nsNew(false,${i})" aria-label="Modifier ${esc(p.name)}"><span><strong>${esc(p.name)}</strong><small>${p.exercises.length} exercice${p.exercises.length===1?'':'s'}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>${nsOrderButtons("program",i,ps.length)}</div><div class="ns-program-controls"><button type="button" class="btn ns-program-start" onclick="nsStart(${i})"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3l16 9-16 9z"/></svg>Démarrer</button><button type="button" class="btn ns-program-edit" onclick="nsNew(false,${i})"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m4 15 11-11 5 5L9 20H4zM16 3l2-2 5 5-2 2z"/></svg>Modifier</button><button type="button" class="btn danger ns-program-delete" aria-label="Supprimer ce programme" onclick="nsRemoveProgram(${i})">×</button></div></article>`).join('')||'<p class="muted">Aucun programme enregistré.</p>'}</div>`}
