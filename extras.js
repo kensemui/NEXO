@@ -345,7 +345,7 @@ window.nxSearchGo=function(i){
 const NX_SETTING_ICONS=['📋','✅','📝','📌','📅','🗓️','📁','🗂️','📒','📚','🔖','⏰','💰','💳','💵','💶','🪙','🏦','📈','📉','📊','🧾','💸','💎','✈️','🧳','🌍','🗺️','🧭','🏝️','🏕️','⛺','🎯','🎟️','🎮','🎨','🚗','🏎️','🏍️','🛵','🚲','⛽','🛞','🔧','⚙️','🛠️','🚦','🛣️','❤️','💊','🩺','🩹','💉','💪','🏋️','🏃','🚴','🏊','🥗','💧','🏠','🛒','🛍️','🍽️','🍳','🥘','🧹','🧺','🪴','🔑','📦','🛏️','💻','📱','⌚','⌨️','🖥️','📷','🔋','🔌','💡','🔐','🛜','📡','🧮','🔢','📐','📏','⚖️','🌡️','⏱️','⏳','🔍','📍','🧲','☀️','🌙','⭐','🌈','☁️','🌧️','❄️','🔥','🌊','🌳','🌸','🧠','🧬','🧪','🔬','🔭','🧫','🧰','🪛','🔩','🪚','🧱','🪜','🏗️','🏭','🛳️','🚢','🚆','🚇','🚊','🚕','🚙','🚚','🚛','🚜','🚁','🚀','🛩️','🛫','🛬','🛟','⚓','🗼','🏛️','🏰','🏟️','🗽','🕍','⛩️','🕌','🛕','🕋','🏢','🏬','🏫','🏥','🏨','🏡','🗝️','🪪','🪫','📞','☎️','📺','📻','🎙️','🎧','🎤','🔊','🔔','🔕','📢','📣','📤','📥','📨','✉️','📧','📬','📮','📎','🖇️','✂️','🖊️','✏️','🖋️','📖','📃','📄','📑','📰','🗞️','🧷','🧵','🪡','🧶','🏷️','🧯','🧴','🧽','🪣','🪥','🧼','🧻','🪒','🪞','🛁','🚿','🧊','🫖','☕','🫗','🥛','🍵','🥣','🥄','🍴','🥢','🥝','🍎','🍋','🥑','🥕','🥦','🍞','🧀','🥚','🥩','🐟','🍚','🍕','🍰','🎂','🏆','🥇','🏅','⚽','🏀','🏈','🎾','🏓','🏸','⛳','🎳','🥊','🥋','🛹','🛷','⛸️','🎿','🏂','🎣','🧘','🎹','🎸','🎻','🥁','🎷','🎺','🎬','🎞️','🎥','🎲','🧩','♟️','🃏','🎰','🎫','🎁','🎀','🎈','🎉','🎊','🕯️','🪄','🔮','⚡','💥','💫','✨','🌟','🪐','🌎','🌏','🌋','🏔️','⛰️','🏜️','🏖️','🏞️','🌅','🌄','🌆','🌃','🌌','🌠','🌪️','🌫️','☂️','🌂','🌻','🌷','🌹','🌵','🌴','🍁','🍂','🍄','🪨','🪵','🪸','🐚','🦋','🐝','🐞','🦉','🦅','🐢','🐬','🐠','🦈','🐾','🐈','🐕','🐎','🐉','🐲','🦖','♻️','🚮','🚰','🛂','🛃','🛄','🛅','🚻','🚾','🅿️','🛑','⛔','⚠️','❗','❓','ℹ️','🆘','🆕','🆓','🆗','🔄','🔁','🔂','▶️','⏸️','⏹️','⏩','⏪','🔀','🔃','⬆️','⬇️','↗️','↘️','↔️','↕️','➕','➖','✖️','➗','🔴','🟠','🟡','🟢','🔵','🟣','⚫','⚪','🟤','🟧','🟩','🟦','🟪','🔲','🔳','◼️','◻️','🔺','🔻','🔸','🔹','♦️','♣️','♠️','♥️'];
 let nxSettingsPage='home',nxSettingsTab='modules',nxSettingsSort='sizeDesc',nxSettingsSearch='',nxSettingsExpanded=new Set(),nxSettingsModal=null,nxCategoryDrag=null;
 for(const p of Object.values(NX_ICON_PROPOSALS))for(const emoji of p.slice(1))if(!NX_SETTING_ICONS.includes(emoji))NX_SETTING_ICONS.push(emoji);
-const NX_VERSION='2.8.230';
+const NX_VERSION='2.8.231';
 const nxAccentColors=[['Bleu','#3B82F6'],['Violet','#8B5CF6'],['Vert','#10B981'],['Orange','#F97316'],['Rouge','#EF4444'],['Rose','#EC4899']];
 function nxAccent(){return get('nxAccent','#3B82F6')}
 function nxApplyAccent(){document.documentElement.style.setProperty('--nx-accent',nxAccent())}
@@ -516,6 +516,8 @@ async function nxEstimateModuleBytes(){
  }
  let trips=0;try{const t=await nxTravelRead();if(Array.isArray(t)&&t.length)trips=new Blob([JSON.stringify(t)]).size}catch(e){}
  add('travel',trips||legacyTravel);
+ await recipeStartup;
+ if(!localStorage.getItem('tb_nexoRecipes'))add('recipes',new Blob([JSON.stringify(recipeList())]).size);
  add('vault',await nxIdbSize('nexo-vault-v1'));
  add('password-manager',await nxIdbSize('nexo-password-manager-v1'));
  return [...arr,unassigned];
