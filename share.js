@@ -62,7 +62,11 @@ async function nxImportTrips(incoming){
  const btn=d.querySelector('[data-trip-confirm]');btn.onclick=async()=>{btn.disabled=true;try{await nxTravelQueue;const existing=travelStore(),pending=nxImportTripPlan(existing,incoming);if(!pending.length)return nxShareDuplicate('travel');const added=pending.map(t=>({...t,id:t.id?String(t.id):travelNewId()}));const next=[...existing,...added];await nxTravelWrite(next);nxTravelCache=next;d.close();toast(added.length+' voyage(s) importé(s)')}catch(e){alert('Import impossible : '+e.message);btn.disabled=false}};
 }
 async function nxShareReadFile(f){if(!f)return;try{
- if(f.size>NX_IMPORT_MAX)throw Error('Fichier trop volumineux (300 Mo maximum)');
+ const prefix=await f.slice(0,512).text();
+ if((prefix.startsWith('PK')&&(await f.slice(30,39).text())==='nexo.json')||prefix.includes(BACKUP_FORMAT)||(!prefix.startsWith('PK')&&f.size>NX_IMPORT_MAX)){
+  document.getElementById('nx-share-dialog')?.close();return await restoreAllDataFile(f)
+ }
+ if(f.size>NX_IMPORT_MAX)throw Error('Partage trop volumineux (300 Mo maximum)');
  if(/\.zip$/i.test(f.name))f=await nxImportUnzip(f);
  const o=JSON.parse(await f.text());
  if(o?.format===BACKUP_FORMAT){document.getElementById('nx-share-dialog')?.close();return await restoreAllDataFile(f)}

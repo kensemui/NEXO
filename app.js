@@ -1379,7 +1379,7 @@ async function nxBackupEncode(v){
  const out={};for(const [key,value] of Object.entries(v))out[key]=await nxBackupEncode(value);return out;
 }
 function nxBackupB64(bytes){let result='';for(let i=0;i<bytes.length;i+=8192)result+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(result)}
-function nxBackupUnb64(s){if(typeof s!=='string'||!/^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(s))throw Error('Données binaires invalides');const binary=atob(s),out=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)out[i]=binary.charCodeAt(i);return out}
+function nxBackupUnb64(s){if(typeof s!=='string'||s.length%4!==0||/[^A-Za-z0-9+/=]/.test(s))throw Error('Données binaires invalides');const binary=atob(s),out=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)out[i]=binary.charCodeAt(i);return out}
 function nxBackupDecode(v){
  if(v===null||typeof v!=='object')return v;
  if(Array.isArray(v))return v.map(nxBackupDecode);
@@ -1403,110 +1403,7 @@ async function nxBackupOpenDatabase(name,onlyExisting=true){
   r.onsuccess=()=>resolve(r.result);r.onerror=()=>{if(created)resolve(null);else reject(r.error||Error('Base inaccessible : '+name))};r.onblocked=()=>reject(Error('Base occupée : '+name));
  });
 }
-async function nxBackupReadDatabase(name){
- const db=await nxBackupOpenDatabase(name);if(!db)return null;
- try{
-  const stores=Array.from(db.objectStoreNames);if(!stores.length)return {version:db.version,stores:{}};
-  const result={version:db.version,stores:{}};
-  const tx=db.transaction(stores,'readonly');
-  const jobs=stores.map(async storeName=>{const store=tx.objectStore(storeName);const [keys,values]=await Promise.all([nxIdbRequest(store.getAllKeys()),nxIdbRequest(store.getAll())]);return {storeName,keyPath:store.keyPath,keys,values}});
-  const rows=await Promise.all(jobs);
-  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Transaction annulée'));tx.onerror=()=>reject(tx.error)});
-  for(const row of rows){result.stores[row.storeName]={keyPath:row.keyPath,records:await Promise.all(row.values.map(async(value,i)=>({key:await nxBackupEncode(row.keys[i]),value:await nxBackupEncode(value)})))}}
-  return result;
- }finally{db.close()}
-}
-async function nxBackupSnapshot(){const result={};for(const name of NX_BACKUP_DATABASES){const db=await nxBackupReadDatabase(name);if(db)result[name]=db}return result}
-function nxBackupValidateSnapshot(snapshot){
- if(!snapshot||typeof snapshot!=='object'||Array.isArray(snapshot))throw Error('Bases de données invalides');
- for(const [name,db] of Object.entries(snapshot)){
-  if(!NX_BACKUP_DATABASES.includes(name)||!db||typeof db!=='object'||!db.stores||typeof db.stores!=='object')throw Error('Base non reconnue');
-  for(const [store,info] of Object.entries(db.stores)){
-   if(!/^[a-zA-Z0-9_-]{1,80}$/.test(store)||!Array.isArray(info.records))throw Error('Contenu IndexedDB invalide');
-   for(const entry of info.records){if(!entry||!Object.hasOwn(entry,'key')||!Object.hasOwn(entry,'value'))throw Error('Enregistrement IndexedDB incomplet');nxBackupDecode(entry.key);nxBackupDecode(entry.value)}
-  }
- }
-}
-async function nxBackupRestoreDatabase(name,snapshot){
- const db=name==='nexo-local-data'?await nxTravelDb():name==='nexo-vault-v1'?await vaultDb():name==='nexo-password-manager-v1'?await pmDb():null;
- if(!db)throw Error('Base indisponible : '+name);
- const stores=Object.keys(snapshot.stores);
- if(stores.some(store=>!db.objectStoreNames.contains(store))){if(name!=='nexo-local-data')db.close();throw Error('Structure de base incompatible : '+name)}
- try{
-  if(!stores.length)return;
-  await new Promise((resolve,reject)=>{const tx=db.transaction(stores,'readwrite');
-   try{for(const storeName of stores){const store=tx.objectStore(storeName);store.clear();for(const record of snapshot.stores[storeName].records){const value=nxBackupDecode(record.value),key=nxBackupDecode(record.key);if(store.keyPath===null)store.put(value,key);else store.put(value)}}}
-   catch(e){tx.abort();reject(e);return}
-   tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Écriture de '+name+' annulée'));tx.onerror=()=>reject(tx.error||Error('Écriture de '+name+' impossible'));
-  });
- }finally{if(name!=='nexo-local-data')db.close()}
-}
-async function backupAllData(){
- try{
-  await nxTravelStartup;await nxTravelQueue;await recipeStartup;await recipeWriting;
-  const data={};for(const key of backupKeys())data[key]=localStorage.getItem(key);
-  const dbs=await nxBackupSnapshot();
-  const payload={format:BACKUP_FORMAT,version:'11.0',createdAt:new Date().toISOString(),data,indexedDB:{travel_v10:travelStore(),databases:dbs}};
-  const date=new Date().toISOString().slice(0,10);
-  // La copie contient les coffres et identifiants chiffrés, pas leurs mots de passe en clair.
-  travelDownload('NEXO_backup_'+date+'.json',JSON.stringify(payload));
-  put('nxLastBackup',new Date().toISOString());
-  const backupDate=document.getElementById('nx-last-backup-date');if(backupDate)backupDate.textContent=nxLastBackupLabel();
-  toast('Export complet préparé : conserve le fichier dans Fichiers ou iCloud Drive');
- }catch(e){console.error('Sauvegarde NEXO',e);alert('Impossible de créer la sauvegarde complète : '+e.message)}
-}
-function restoreAllData(){
- const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
- input.onchange=()=>restoreAllDataFile(input.files?.[0]);input.click();
-}
-async function restoreAllDataFile(file){if(!file)return;
-  let beforeLocal=null,beforeDB=null,changed=false;
-  try{
-   if(file.size>300*1024*1024)throw Error('Fichier trop volumineux (300 Mo maximum).');
-   const payload=JSON.parse(await file.text());
-   if(!payload||payload.format!==BACKUP_FORMAT||!payload.data||typeof payload.data!=='object'||Array.isArray(payload.data))throw Error('Ce fichier n’est pas une sauvegarde NEXO.');
-   const entries=Object.entries(payload.data);
-   for(const [key,value] of entries){if(!isBackupKey(key)||typeof value!=='string')throw Error('Clé ou valeur de sauvegarde non valide : '+key);JSON.parse(value)}
-   const isComplete=!!payload.indexedDB?.databases;
-   if(isComplete)nxBackupValidateSnapshot(payload.indexedDB.databases);
-   const trips=Array.isArray(payload.indexedDB?.travel_v10)?payload.indexedDB.travel_v10:JSON.parse(payload.data.tb_travel_v10||'[]');
-   if(!Array.isArray(trips))throw Error('Liste de voyages invalide');
-   if(!confirm((isComplete?'Sauvegarde intégrale':'Ancienne sauvegarde (coffres non inclus)')+' du '+(payload.createdAt?new Date(payload.createdAt).toLocaleDateString('fr-FR'):'jour inconnu')+'.\n\nRestaurer '+entries.length+' réglages et données'+(isComplete?', ainsi que les bases chiffrées':' et les voyages')+' ? Les données correspondantes seront remplacées.'))return;
-   await nxTravelStartup;await nxTravelQueue;await recipeStartup;await recipeWriting;
-   beforeLocal={};for(const key of backupKeys())beforeLocal[key]=localStorage.getItem(key);
-   beforeDB=await nxBackupSnapshot();
-   // État capturé : tout échec ultérieur tentera de restaurer l'état précédent.
-   changed=true;
-   if(isComplete){for(const [name,db] of Object.entries(payload.indexedDB.databases))await nxBackupRestoreDatabase(name,db)}
-   else {await nxTravelWrite(trips);await recipeWrite([])}
-   // Mise à jour du stockage local uniquement après la restauration des bases.
-   for(const key of backupKeys())localStorage.removeItem(key);
-   for(const [key,value] of entries)localStorage.setItem(key,value);
-   localStorage.removeItem('tb_travel_v10');
-   // Relire pour confirmer que les données critiques ont été écrites.
-   const restored=await nxTravelRead();
-   if(isComplete&&payload.indexedDB.databases['nexo-local-data']?.stores?.data?.records?.some(r=>nxBackupDecode(r.key)==='travel_v10')&&restored===undefined)throw Error('Voyages non relus');
-   if(isComplete){
-    for(const [name,snapshot] of Object.entries(payload.indexedDB.databases)){
-     const check=await nxBackupReadDatabase(name);
-     for(const [store,info] of Object.entries(snapshot.stores)){
-      if(!check?.stores?.[store]||check.stores[store].records.length!==info.records.length)throw Error('Vérification incomplète : '+name+'/'+store);
-     }
-    }
-   }
-   nxTravelCache=Array.isArray(restored)?restored:trips;nxTravelReady=true;
-   alert('Restauration terminée. Les mots de passe maîtres et clés de récupération de la sauvegarde restent nécessaires. NEXO va redémarrer.');
-   location.reload();
-  }catch(e){
-   let rollback=true;
-   if(changed){
-    try{for(const key of backupKeys())localStorage.removeItem(key);for(const [key,value] of Object.entries(beforeLocal||{}))if(value!==null)localStorage.setItem(key,value)}catch(err){rollback=false;console.error(err)}
-    if(beforeDB)for(const [name,db] of Object.entries(beforeDB)){try{await nxBackupRestoreDatabase(name,db)}catch(err){rollback=false;console.error(err)}}
-   }
-   console.error('Restauration NEXO',e);
-   alert('Restauration impossible : '+e.message+(changed?(rollback?'\nL’ancien contenu a été rétabli.':'\nATTENTION : retour arrière incomplet. Conserve tes sauvegardes.') :''));
-  }
-}
+
 
 function saveNexoFirstName(){const field=$('#nexoFirstName');if(!field)return;put('firstName',field.value.trim());toast('Prénom enregistré');if(document.querySelector('.gen2-shell')){closeSettings();gen2Home()}}
 function closeSettings(){gen2Home()}
